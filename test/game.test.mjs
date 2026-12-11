@@ -12,7 +12,7 @@ test('low gear + duck clips to a different visible contour',()=>{
  step(strong,1);step(duck,2);assert.ok(strong.h[2]<duck.h[2]);assert.equal(strong.log.length,1);assert.equal(duck.log.length,1);
 });
 test('photo wall accepts finished verified runs, ranks, deduplicates and excludes closed or malformed posts',()=>{
- const entry=(number,login,options={})=>({title:'[PHOTO WALL] 结算照',user:{login},number,state:'open',body:'KM1:'+JSON.stringify({v:1,c,z:'001',score:9999}),...options});
+ const entry=(number,login,options={})=>({title:'[PHOTO WALL] 结算照',user:{login},number,state:'open',body:'KM1:'+JSON.stringify({v:1,c,z:'001',score:9999})+'\r\n\r\nPublic submission',...options});
  const r=collect([entry(4,'alice'),entry(7,'alice'),entry(2,'bob'),entry(8,'z',{state:'closed'}),entry(10,'bad',{body:'KM1:{}'}),entry(11,'notfinished',{body:'KM1:'+JSON.stringify({v:1,c,z:'000'})})]);
  assert.deepEqual(r.map(x=>x.no),[2,4]);assert.ok(r.every(x=>x.score<=100&&x.h.length===5));
  assert.equal(configOK({...c,locks:31}),false);

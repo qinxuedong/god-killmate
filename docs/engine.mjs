@@ -78,7 +78,7 @@ export function collect(issues){
  const best=new Map();
  for(const issue of issues){
    if(!issue||issue.state==='closed'||issue.title!=='[PHOTO WALL] 结算照'||typeof issue.body!=='string'||issue.body.length>12000)continue;
-   const m=issue.body.match(/(?:^|\n)KM1:([\x20-\x7e]+)(?:\n|$)/);
+   const m=issue.body.match(/(?:^|\n)KM1:([\x20-\x7e]+)(?:\r?\n|$)/);
    if(!m)continue;
    let d;try{d=JSON.parse(m[1]);}catch{continue}
    const login=issue.user?.login;
