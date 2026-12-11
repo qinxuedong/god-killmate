@@ -1,5 +1,5 @@
 import {PALETTE,THEMES,ROUTES,LIMIT,TICK,start,step,result,putEvent,collect} from './engine.mjs';
-import {shopArt,roadArt,photo} from './art.mjs';
+import {shopArt,roadArt,photo,artReady} from './art.mjs';
 const $=id=>document.getElementById(id);
 const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
@@ -148,3 +148,5 @@ async function loadWall(){
  drawWall();
 }
 updateShop();drawWall();loadWall();
+artReady.then(()=>{if(mode==='shop')drawShop();drawWall();});
+
