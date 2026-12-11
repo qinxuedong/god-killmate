@@ -5,7 +5,7 @@ const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
 const roll=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const getSeed=()=>parseSeed(new URL(location.href).searchParams.get('seed'));
-let c=seedSetup(getSeed()??roll()), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
+let c=seedSetup(getSeed()??roll()), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,pulse=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
 const copy=v=>JSON.parse(JSON.stringify(v));
 const names=['刘海','前顶','冠顶','后顶','后脑'];
 const txt=(id,s)=>{$(id).textContent=s;};
@@ -79,7 +79,7 @@ scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coor
 scene.onlostpointercapture=()=>{drag=null;};
 function startRide(){
  if(af)cancelAnimationFrame(af);
- played=copy(c);game=start(played);events=[];localBits=pointerBits=0;last=0;lag=0;
+ played=copy(c);game=start(played);events=[];localBits=pointerBits=pulse=0;last=0;lag=0;
  view('ride'); for(const id of ['brake','horn'])$(id).hidden=!seeded(played);
  txt('status','看前面的路。拍照倒计时开始！');renderRide();$('boost').focus({preventScroll:true});
  if(scene.getBoundingClientRect().top < 0 || scene.getBoundingClientRect().top>innerHeight*.58)scene.scrollIntoView({block:'start'});
@@ -89,7 +89,7 @@ function loop(ts){
  if(mode!=='ride')return;
  if(!last)last=ts;
  lag+=Math.min(200,ts-last);last=ts;
- while(lag>=TICK&&!game.done){const v=localBits|pointerBits;putEvent(events,game.t,v);step(game,v);lag-=TICK;}
+ while(lag>=TICK&&!game.done){const v=localBits|pointerBits|pulse;pulse=0;putEvent(events,game.t,v);step(game,v);lag-=TICK;}
  renderRide();
  if(game.done){showEnd();return;}
  af=requestAnimationFrame(loop);
@@ -102,19 +102,19 @@ function renderRide(){
  if(game.log.length&&$('status').textContent!==game.log.at(-1))txt('status',game.log.at(-1));
 }
 function buttonBits(id,b){
- const el=$(id);el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pointerBits|=b;};
+ const el=$(id);el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pointerBits|=b;if(b===8)pulse|=b;};
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>{pointerBits&=~b;});
- el.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();pointerBits|=b;}});
+ el.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();pointerBits|=b;if(b===8&&!e.repeat)pulse|=b;}});
  el.addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='Enter')pointerBits&=~b;});el.addEventListener('blur',()=>{pointerBits&=~b;});
 }
 buttonBits('boost',1);buttonBits('duck',2);buttonBits('brake',4);buttonBits('horn',8);
 function kb(e,down){
  if(mode!=='ride')return;
  const n={ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:4,KeyA:4,KeyF:8}[e.code];
- if(n&&(seeded(played)||n<=2)){e.preventDefault();if(down)localBits|=n;else localBits&=~n;}
+ if(n&&(seeded(played)||n<=2)){e.preventDefault();if(down){localBits|=n;if(n===8&&!e.repeat)pulse|=n;}else localBits&=~n;}
 }
 window.addEventListener('keydown',e=>kb(e,true));window.addEventListener('keyup',e=>kb(e,false));
-window.addEventListener('blur',()=>{localBits=pointerBits=0;});
+window.addEventListener('blur',()=>{localBits=pointerBits=pulse=0;});
 document.addEventListener('visibilitychange',()=>{localBits=pointerBits=0;last=0;});
 function returnShop(){cancelAnimationFrame(af);view('shop');txt('status','在镜子里拖发束，也可以用滑杆。');updateShop();}
 $('go').onclick=startRide;$('retry').onclick=startRide;$('back').onclick=returnShop;$('abort').onclick=returnShop;
