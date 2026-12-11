@@ -1,9 +1,9 @@
-import {PALETTE,THEMES,ROUTES,LIMIT,TICK,start,step,result,putEvent,collect} from './engine.mjs';
-import {shopArt,roadArt,photo,artReady} from './art.mjs';
+import {PALETTE,THEMES,ROUTES,LIMIT,TICK,start,step,result,putEvent,collect} from './engine.mjs?v=county';
+import {shopArt,roadArt,photo,artReady} from './art.mjs?v=county';
 const $=id=>document.getElementById(id);
 const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
-const defaults=()=>({theme:0,route:0,h:[50,85,110,79,65],color:[0,4,0,1,0],locks:0});
+const defaults=()=>({theme:0,route:0,h:[27,48,69,88,54],color:[0,0,4,0,5],locks:0});
 let c=defaults(), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
 const copy=v=>JSON.parse(JSON.stringify(v));
 const names=['刘海','前顶','冠顶','后顶','后脑'];
@@ -51,7 +51,7 @@ function coord(e){const r=scene.getBoundingClientRect();return [(e.clientX-r.lef
 scene.onpointerdown=e=>{
  if(mode!=='shop'||drag!==null)return; const [x,y]=coord(e); if(Math.abs(x-456)>140||y<75||y>268)return;
  let best=Infinity;
- for(let i=0;i<5;i++){const ex=456+1.3*(2-i)*(13+c.h[i]*.25), ey=245-1.3*c.h[i];const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
+ for(let i=0;i<5;i++){const ex=456+1.3*((2-i)*(10+c.h[i]*.27)+(i%2?4:-5)), ey=245-1.3*c.h[i];const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
  drag=e.pointerId;scene.setPointerCapture(e.pointerId);updateShop();
 };
 scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coord(e)[1];c.h[selected]=Math.min(112,Math.max(8,Math.round((245-y)/1.3)));updateShop();};
@@ -149,4 +149,3 @@ async function loadWall(){
 }
 updateShop();drawWall();loadWall();
 artReady.then(()=>{if(mode==='shop')drawShop();drawWall();});
-

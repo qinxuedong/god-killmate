@@ -1,4 +1,4 @@
-import {PALETTE,ROUTES} from './engine.mjs';
+import {PALETTE,ROUTES} from './engine.mjs?v=county';
 
 function asset(name){
  const i=new Image();i.decoding='async';i.src=new URL('./assets/'+name+'.webp',import.meta.url);
@@ -30,12 +30,12 @@ function tone(hex,m){
  return 'rgb('+rgb.map(v=>Math.min(255,v)).join(',')+')';
 }
 function tuft(g,bx,by,tx,ty,sc,col,seed){
- const height=by-ty, spread=10*sc, ox=(tx-bx);
+ const height=by-ty, spread=(10.7+rand(seed)*3.8)*sc, ox=(tx-bx), sway=(rand(seed+3)-.5)*18*sc;
  const fill=g.createLinearGradient(bx,by,tx,ty);
  fill.addColorStop(0,'#151319');fill.addColorStop(.28,tone(col,.4));fill.addColorStop(.74,tone(col,.92));fill.addColorStop(1,tone(col,.67));
  g.fillStyle=fill;g.beginPath();g.moveTo(bx-spread,by+4*sc);
- g.bezierCurveTo(bx-spread*1.13+ox*.32,by-height*.45,tx-spread*.52,ty+height*.16,tx,ty);
- g.bezierCurveTo(tx+spread*.11,ty+height*.27,bx+spread*.91+ox*.5,by-height*.33,bx+spread,by+3*sc);
+ g.bezierCurveTo(bx-spread*1.13+ox*.32,by-height*.45,tx-spread*.54+sway,ty+height*.18,tx,ty);
+ g.bezierCurveTo(tx+spread*.28+sway,ty+height*.23,bx+spread*.91+ox*.5,by-height*.33,bx+spread,by+3*sc);
  g.bezierCurveTo(bx+spread*.36,by+10*sc,bx-spread*.39,by+7*sc,bx-spread,by+4*sc);g.fill();
  for(let j=0;j<32;j++){
   const r=rand(seed+j*3), q=rand(seed+j*3+1), root=(r-.5)*spread*2.05;
@@ -43,7 +43,7 @@ function tuft(g,bx,by,tx,ty,sc,col,seed){
   g.strokeStyle=j%5===0?tone(col,1.18):tone(col,.4+q*.52);
   g.globalAlpha=j%5===0?.58:.52;g.lineWidth=(.26+.55*q)*sc;g.beginPath();
   g.moveTo(bx+root,by+(q-.25)*6*sc);
-  g.bezierCurveTo(bx+root*.87+ox*.42,by-height*(.39+q*.12),ex+root*.49,ey+height*.16,ex,ey);g.stroke();
+  g.bezierCurveTo(bx+root*.87+ox*.42,by-height*(.39+q*.12),ex+root*.46+sway,ey+height*.17,ex,ey);g.stroke();
  }
  g.globalAlpha=1;
  for(let j=0;j<7;j++){
@@ -55,8 +55,8 @@ function tuft(g,bx,by,tx,ty,sc,col,seed){
 function styledHair(g,c,h,x,y,scale,wind=0,editable=false){
  const points=[];
  for(let i=4;i>=0;i--){
-  const bx=x+(2-i)*13*scale, tx=bx+(2-i)*h[i]*.25*scale-wind*(i<3?1:.4), ty=y-h[i]*scale;
-  tuft(g,bx,y+Math.abs(i-2)*1.5*scale,tx,ty,scale,PALETTE[c.color[i]],i*513+29);
+  const bx=x+(2-i)*10*scale, tx=x+(2-i)*(10+h[i]*.27)*scale+(i%2?4:-5)*scale-wind*(i<3?1:.4), ty=y-h[i]*scale;
+  tuft(g,bx,y+(i===4?10:i===0?4:5+Math.abs(i-2))*scale,tx,ty,scale,PALETTE[c.color[i]],i*513+29);
   points.push({x:tx,y:ty,lock:c.locks&(1<<i)});
  }
  if(editable) for(const pt of points){
