@@ -112,7 +112,11 @@ function showEnd(){
    sub.href='https://github.com/'+repo+'/issues/new?'+new URLSearchParams({title:'[PHOTO WALL] 结算照',body});
  }
  $('download').onclick=()=>{
-   const link=make('a');link.download='kill-mate-photo.png';link.href=photoCanvas(played,r.h,true).toDataURL('image/png');link.click();
+   const strip=make('canvas');strip.width=448;strip.height=149;
+   const ctx=strip.getContext('2d');
+   ctx.drawImage(photoCanvas(played,played.h,false),0,0);
+   ctx.drawImage(photoCanvas(played,r.h,true),224,0);
+   const link=make('a');link.download='kill-mate-photo.png';link.href=strip.toDataURL('image/png');link.click();
  };
  $('score').focus({preventScroll:true});$('end').scrollIntoView({block:'nearest'});
 }
