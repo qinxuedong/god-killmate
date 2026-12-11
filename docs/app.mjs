@@ -1,24 +1,45 @@
-import {PALETTE,THEMES,ROUTES,LIMIT,TICK,start,step,result,putEvent,collect} from './engine.mjs?v=county';
-import {shopArt,roadArt,photo,artReady} from './art.mjs?v=county';
+import {PALETTE,THEMES,DISTRICTS,LIMIT,TICK,start,step,result,putEvent,collect,identity,CUTS,seeded,parseSeed,seedCode,seedSetup} from './engine.mjs?v=seed';
+import {shopArt,roadArt,photo,artReady,hairTip} from './art.mjs?v=seed';
 const $=id=>document.getElementById(id);
 const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
-const defaults=()=>({theme:0,route:0,h:[27,48,69,88,54],color:[0,0,4,0,5],locks:0});
-let c=defaults(), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
+const roll=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const getSeed=()=>parseSeed(new URL(location.href).searchParams.get('seed'));
+let c=seedSetup(getSeed()??roll()), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
 const copy=v=>JSON.parse(JSON.stringify(v));
 const names=['刘海','前顶','冠顶','后顶','后脑'];
 const txt=(id,s)=>{$(id).textContent=s;};
 const make=(t,s)=>{const el=document.createElement(t);if(s!==undefined)el.textContent=s;return el;};
-for(const [id,values] of [['theme',THEMES],['wallTheme',THEMES],['route',ROUTES]]) values.forEach((v,i)=>$(id).add(new Option(v.name,i)));
+for(const [id,values] of [['theme',THEMES],['wallTheme',THEMES],['route',DISTRICTS]]) values.forEach((v,i)=>$(id).add(new Option(v.name,i)));
 function view(name){
  mode=name;
  for(const p of panels)$(p).hidden=p!==name;
  txt('phase',{shop:'01 / 理发店',ride:'02 / 骑过夜街',end:'03 / 广场闪光灯'}[name]);
 }
+function updateSeedURL(){
+  const url=new URL(location.href);
+  if(seeded(c))url.searchParams.set('seed',seedCode(c.seed));else url.searchParams.delete('seed');
+  history.replaceState(null,'',url);
+}
+function useSeed(n,flags={}){
+ c=seedSetup(n);
+ if(flags.route!==undefined)c.route=flags.route;
+ if(flags.theme!==undefined)c.theme=flags.theme;
+ selected=2;updateSeedURL();returnShop();
+}
+$('roll').onclick=()=>{let n=roll();if(n===c.seed)n=(n+1)>>>0;useSeed(n);};
+$('seedForm').onsubmit=e=>{e.preventDefault();const n=parseSeed($('seedInput').value);if(n===null){txt('status','局号只能用 0–9、A–Z，最多 7 位，且不能超过 1Z141Z3。');return;}useSeed(n);};
+$('copySeed').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('seedInput').value);txt('status','局号已复制。发给朋友就能开同一局。');}
+ catch{$('seedInput').select();txt('status','已选中局号，可手动复制。');}
+};
 function drawShop(){shopArt(g,c,scene.width,scene.height);}
 function updateShop(){
  $('theme').value=c.theme;$('route').value=c.route;
+ const {person,cut}=identity(c);
  txt('brief',THEMES[c.theme].desc);
+ txt('identity',person.name+' · '+person.note+' / '+CUTS[cut]);
+ $('seedInput').value=seeded(c)?seedCode(c.seed):'';
  for(let i=0;i<5;i++){
   const row=$('locks').children[i];
   row.classList.toggle('active',selected===i);row.querySelector('input').value=c.h[i];
@@ -46,12 +67,12 @@ PALETTE.forEach((color,i)=>{
 });
 $('theme').onchange=e=>{c.theme=Number(e.target.value);updateShop();};
 $('route').onchange=e=>{c.route=Number(e.target.value);updateShop();};
-$('reset').onclick=()=>{const d=defaults();c.h=d.h;c.color=d.color;c.locks=0;updateShop();};
+$('reset').onclick=()=>{const d=seedSetup(c.seed??0);c.h=d.h;c.color=d.color;c.locks=0;updateShop();};
 function coord(e){const r=scene.getBoundingClientRect();return [(e.clientX-r.left)*scene.width/r.width,(e.clientY-r.top)*scene.height/r.height];}
 scene.onpointerdown=e=>{
  if(mode!=='shop'||drag!==null)return; const [x,y]=coord(e); if(Math.abs(x-456)>140||y<75||y>268)return;
  let best=Infinity;
- for(let i=0;i<5;i++){const ex=456+1.3*((2-i)*(10+c.h[i]*.27)+(i%2?4:-5)), ey=245-1.3*c.h[i];const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
+ for(let i=0;i<5;i++){const [ex,ey]=hairTip(c,i,456,245,1.3);const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
  drag=e.pointerId;scene.setPointerCapture(e.pointerId);updateShop();
 };
 scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coord(e)[1];c.h[selected]=Math.min(112,Math.max(8,Math.round((245-y)/1.3)));updateShop();};
@@ -59,7 +80,8 @@ scene.onlostpointercapture=()=>{drag=null;};
 function startRide(){
  if(af)cancelAnimationFrame(af);
  played=copy(c);game=start(played);events=[];localBits=pointerBits=0;last=0;lag=0;
- view('ride');txt('status','看前面的路。拍照倒计时开始！');renderRide();$('boost').focus({preventScroll:true});
+ view('ride'); for(const id of ['brake','horn'])$(id).hidden=!seeded(played);
+ txt('status','看前面的路。拍照倒计时开始！');renderRide();$('boost').focus({preventScroll:true});
  if(scene.getBoundingClientRect().top < 0 || scene.getBoundingClientRect().top>innerHeight*.58)scene.scrollIntoView({block:'start'});
  af=requestAnimationFrame(loop);
 }
@@ -75,8 +97,9 @@ function loop(ts){
 function renderRide(){
  roadArt(g,game,scene.width,scene.height);
  txt('time',Math.max(0,(LIMIT-game.t)*TICK/1000).toFixed(1)+' 秒');
- $('progress').value=Math.min(100,100*game.x/ROUTES[played.route].len);
- txt('pace',game.duck?'低头':game.v>6?'快骑':'滑行');
+ $('progress').value=Math.min(100,100*game.x/game.route.len);
+ txt('pace',game.brake?'轻刹':game.duck?'低头':game.v>6?'快骑':'滑行');
+ if(game.log.length&&$('status').textContent!==game.log.at(-1))txt('status',game.log.at(-1));
 }
 function buttonBits(id,b){
  const el=$(id);el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pointerBits|=b;};
@@ -84,11 +107,11 @@ function buttonBits(id,b){
  el.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();pointerBits|=b;}});
  el.addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='Enter')pointerBits&=~b;});el.addEventListener('blur',()=>{pointerBits&=~b;});
 }
-buttonBits('boost',1);buttonBits('duck',2);
+buttonBits('boost',1);buttonBits('duck',2);buttonBits('brake',4);buttonBits('horn',8);
 function kb(e,down){
  if(mode!=='ride')return;
- const n={ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2}[e.code];
- if(n){e.preventDefault();if(down)localBits|=n;else localBits&=~n;}
+ const n={ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:4,KeyA:4,KeyF:8}[e.code];
+ if(n&&(seeded(played)||n<=2)){e.preventDefault();if(down)localBits|=n;else localBits&=~n;}
 }
 window.addEventListener('keydown',e=>kb(e,true));window.addEventListener('keyup',e=>kb(e,false));
 window.addEventListener('blur',()=>{localBits=pointerBits=0;});
@@ -107,8 +130,9 @@ function showEnd(){
  const sub=$('submit');
  sub.hidden=!r.finish;$('submitNote').hidden=!r.finish;
  if(r.finish){
-   const z=events.map(([t,b])=>(t*4+b).toString(36).padStart(3,'0')).join('');
-   const body='KM1:'+JSON.stringify({v:1,c:played,z})+'\n\n公开投稿：昵称来自 GitHub。关闭此 Issue 即可撤下。';
+   const v=seeded(played)?2:1, radix=v===2?16:4;
+   const z=events.map(([t,b])=>(t*radix+b).toString(36).padStart(3,'0')).join('');
+   const body='KM'+v+':'+JSON.stringify({v,c:played,z})+'\n\n公开投稿：昵称来自 GitHub。关闭此 Issue 即可撤下。';
    sub.href='https://github.com/'+repo+'/issues/new?'+new URLSearchParams({title:'[PHOTO WALL] 结算照',body});
  }
  $('download').onclick=()=>{
@@ -128,7 +152,11 @@ function drawWall(){
    const a=make('article');a.className='card';
    const line=make('div');line.append(make('b','#'+(i+1)+' · '+r.score+' 分'),make('small',r.login));
    const d=make('details');d.append(make('summary','看出门前的发型'),photoCanvas(r.c,r.c.h,false));
-   const btn=make('button','跑这条路');btn.onclick=()=>{c.theme=r.c.theme;c.route=r.c.route;returnShop();$('go').focus();$('shop').scrollIntoView({block:'nearest'});};
+   const btn=make('button',seeded(r.c)?'复跑此局':'复跑旧路线');btn.onclick=()=>{
+     c=copy(r.c);updateSeedURL();returnShop();
+     $('go').focus();$('shop').scrollIntoView({block:'nearest'});
+   };
+   if(seeded(r.c))line.prepend(make('small',seedCode(r.c.seed)));
    a.append(photoCanvas(r.c,r.h,true),line,d,btn);$('rank').append(a);
  });
 }
@@ -147,5 +175,5 @@ async function loadWall(){
  }catch{wallRows=[];wallMessage='公开榜单暂时读不到，可继续玩。稍后刷新再看。';}
  drawWall();
 }
-updateShop();drawWall();loadWall();
+updateSeedURL();updateShop();drawWall();loadWall();
 artReady.then(()=>{if(mode==='shop')drawShop();drawWall();});
