@@ -1,0 +1,7 @@
+{
+  "name":"god-killmate",
+  "private":true,
+  "scripts":{"build":"node build.mjs","test":"node --test"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.25.10"}
+}
