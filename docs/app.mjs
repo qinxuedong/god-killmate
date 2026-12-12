@@ -1,5 +1,5 @@
-import {PALETTE,THEMES,DISTRICTS,LIMIT,TICK,start,step,result,putEvent,collect,identity,CUTS,seeded,parseSeed,seedCode,seedSetup} from './engine.mjs?v=seed';
-import {shopArt,roadArt,photo,artReady,hairTip} from './art.mjs?v=seed';
+import {PALETTE,THEMES,DISTRICTS,LIMIT,TICK,start,step,result,putEvent,collect,identity,CUTS,seeded,parseSeed,seedCode,seedSetup} from './engine.mjs?v=ink';
+import {shopArt,roadArt,photo,artReady,hairTip} from './art.mjs?v=ink';
 const $=id=>document.getElementById(id);
 const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
@@ -70,12 +70,12 @@ $('route').onchange=e=>{c.route=Number(e.target.value);updateShop();};
 $('reset').onclick=()=>{const d=seedSetup(c.seed??0);c.h=d.h;c.color=d.color;c.locks=0;updateShop();};
 function coord(e){const r=scene.getBoundingClientRect();return [(e.clientX-r.left)*scene.width/r.width,(e.clientY-r.top)*scene.height/r.height];}
 scene.onpointerdown=e=>{
- if(mode!=='shop'||drag!==null)return; const [x,y]=coord(e); if(Math.abs(x-456)>140||y<75||y>268)return;
+ if(mode!=='shop'||drag!==null)return; const [x,y]=coord(e); if(Math.abs(x-456)>163||y<50||y>238)return;
  let best=Infinity;
- for(let i=0;i<5;i++){const [ex,ey]=hairTip(c,i,456,245,1.3);const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
+ for(let i=0;i<5;i++){const [ex,ey]=hairTip(c,i,456,207,1.12);const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
  drag=e.pointerId;scene.setPointerCapture(e.pointerId);updateShop();
 };
-scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coord(e)[1];c.h[selected]=Math.min(112,Math.max(8,Math.round((245-y)/1.3)));updateShop();};
+scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coord(e)[1];c.h[selected]=Math.min(112,Math.max(8,Math.round((hairTip(c,selected,456,207,1.12,0)[1]-y)/(hairTip(c,selected,456,207,1.12,0)[1]-hairTip(c,selected,456,207,1.12,1)[1]))));updateShop();};
 scene.onlostpointercapture=()=>{drag=null;};
 function startRide(){
  if(af)cancelAnimationFrame(af);

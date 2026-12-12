@@ -1,4 +1,4 @@
-export const PALETTE=['#963d41','#78608d','#b49a57','#4f8780','#a15839','#a5987c'];
+export const PALETTE=['#db506d','#8467bd','#dda94e','#559994','#cc6655','#78546a'];
 export const THEMES=[
  {name:'逆风倒刺', desc:'后脑最长，额前留短。', target:[27,51,96,90,58]},
  {name:'霓虹城墙', desc:'中间三束削齐，轮廓像屋顶。',target:[51,81,81,81,51]},
