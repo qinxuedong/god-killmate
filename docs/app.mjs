@@ -1,11 +1,12 @@
-import {PALETTE,THEMES,DISTRICTS,LIMIT,TICK,start,step,result,putEvent,collect,identity,CUTS,seeded,parseSeed,seedCode,seedSetup} from './engine.mjs?v=ink';
-import {shopArt,roadArt,photo,artReady,hairTip} from './art.mjs?v=ink';
+import {THEMES,DISTRICTS,LIMIT,TICK,start,step,result,putEvent,collect,identity,CUTS,seeded,parseSeed,seedCode,seedSetup} from './engine.mjs';
+import {photo,dyes} from './art.mjs';
+import {createStage} from './stage.mjs';
 const $=id=>document.getElementById(id);
-const scene=$('scene'), g=scene.getContext('2d'), panels=['shop','ride','end'];
+const scene=$('stage'), stage=createStage($('scene'),$('fallback')), panels=['shop','ride','end'];
 const repo='qinxuedong/god-killmate';
 const roll=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const getSeed=()=>parseSeed(new URL(location.href).searchParams.get('seed'));
-let c=seedSetup(getSeed()??roll()), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,pulse=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
+let c=seedSetup(getSeed()??(location.protocol==='file:'?parseSeed('LAN94'):roll())), selected=2, mode='shop', game, played, events=[], localBits=0, pointerBits=0,pulse=0,last=0,lag=0,af=0,wallRows=[], wallMessage='正在读取公开榜单…', drag=null;
 const copy=v=>JSON.parse(JSON.stringify(v));
 const names=['刘海','前顶','冠顶','后顶','后脑'];
 const txt=(id,s)=>{$(id).textContent=s;};
@@ -13,13 +14,14 @@ const make=(t,s)=>{const el=document.createElement(t);if(s!==undefined)el.textCo
 for(const [id,values] of [['theme',THEMES],['wallTheme',THEMES],['route',DISTRICTS]]) values.forEach((v,i)=>$(id).add(new Option(v.name,i)));
 function view(name){
  mode=name;
+ $('game').className=name;scene.hidden=name==='end';
  for(const p of panels)$(p).hidden=p!==name;
  txt('phase',{shop:'01 / 理发店',ride:'02 / 骑过夜街',end:'03 / 广场闪光灯'}[name]);
 }
 function updateSeedURL(){
   const url=new URL(location.href);
   if(seeded(c))url.searchParams.set('seed',seedCode(c.seed));else url.searchParams.delete('seed');
-  history.replaceState(null,'',url);
+  if(location.protocol!=='file:')history.replaceState(null,'',url);
 }
 function useSeed(n,flags={}){
  c=seedSetup(n);
@@ -33,16 +35,19 @@ $('copySeed').onclick=async()=>{
  try{await navigator.clipboard.writeText($('seedInput').value);txt('status','局号已复制。发给朋友就能开同一局。');}
  catch{$('seedInput').select();txt('status','已选中局号，可手动复制。');}
 };
-function drawShop(){shopArt(g,c,scene.width,scene.height);}
+function drawShop(){stage.shop(c,selected);}
 function updateShop(){
  $('theme').value=c.theme;$('route').value=c.route;
  const {person,cut}=identity(c);
+ for(const option of $('route').options)option.disabled=!seeded(c)&&Number(option.value)>1;
  txt('brief',THEMES[c.theme].desc);
  txt('identity',person.name+' · '+person.note+' / '+CUTS[cut]);
  $('seedInput').value=seeded(c)?seedCode(c.seed):'';
  for(let i=0;i<5;i++){
   const row=$('locks').children[i];
   row.classList.toggle('active',selected===i);row.querySelector('input').value=c.h[i];
+  row.querySelector('label').setAttribute('aria-pressed',selected===i);
+  row.querySelector('button').textContent=(c.locks&(1<<i))?'已定型':'抹发胶';
   row.querySelector('button').setAttribute('aria-pressed',Boolean(c.locks&(1<<i)));
  }
  [...$('swatches').children].forEach((b,i)=>b.setAttribute('aria-pressed',c.color[selected]===i));
@@ -51,6 +56,9 @@ function updateShop(){
 for(let i=0;i<5;i++){
  const row=make('div'), label=make('label',names[i]), slider=make('input'), lock=make('button','发胶');
  slider.type='range'; slider.id='hair'+i; slider.min=8;slider.max=112;label.htmlFor=slider.id;
+ label.tabIndex=0;label.setAttribute('role','button');
+ label.onclick=()=>{selected=i;updateShop();};
+ label.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();label.click();}};
  slider.addEventListener('focus',()=>{selected=i;updateShop();});
  slider.addEventListener('input',()=>{selected=i;c.h[i]=Number(slider.value);updateShop();});
  lock.setAttribute('aria-label',names[i]+'发胶');
@@ -62,44 +70,54 @@ for(let i=0;i<5;i++){
  };
  row.append(label,slider,lock);$('locks').append(row);
 }
-PALETTE.forEach((color,i)=>{
+dyes.forEach((color,i)=>{
  const b=make('button','发色 '+(i+1));b.setAttribute('aria-label','发色 '+(i+1));b.style.setProperty('--swatch',color);b.onclick=()=>{c.color[selected]=i;updateShop()};$('swatches').append(b);
 });
 $('theme').onchange=e=>{c.theme=Number(e.target.value);updateShop();};
 $('route').onchange=e=>{c.route=Number(e.target.value);updateShop();};
 $('reset').onclick=()=>{const d=seedSetup(c.seed??0);c.h=d.h;c.color=d.color;c.locks=0;updateShop();};
-function coord(e){const r=scene.getBoundingClientRect();return [(e.clientX-r.left)*scene.width/r.width,(e.clientY-r.top)*scene.height/r.height];}
 scene.onpointerdown=e=>{
- if(mode!=='shop'||drag!==null)return; const [x,y]=coord(e); if(Math.abs(x-456)>163||y<50||y>238)return;
- let best=Infinity;
- for(let i=0;i<5;i++){const [ex,ey]=hairTip(c,i,456,207,1.12);const d=(x-ex)**2+(y-ey)**2;if(d<best){best=d;selected=i;}}
- drag=e.pointerId;scene.setPointerCapture(e.pointerId);updateShop();
+ if(mode!=='shop'||drag!==null)return;
+ const pick=stage.pick(c,e);if(pick===undefined)return;
+ selected=pick;
+ drag={id:e.pointerId,y:e.clientY,h:c.h[selected]};
+ scene.setPointerCapture(e.pointerId);updateShop();
 };
-scene.onpointermove=e=>{if(drag!==e.pointerId||mode!=='shop')return;const y=coord(e)[1];c.h[selected]=Math.min(112,Math.max(8,Math.round((hairTip(c,selected,456,207,1.12,0)[1]-y)/(hairTip(c,selected,456,207,1.12,0)[1]-hairTip(c,selected,456,207,1.12,1)[1]))));updateShop();};
+scene.onpointermove=e=>{
+ if(drag?.id!==e.pointerId||mode!=='shop')return;
+ const dy=(drag.y-e.clientY)*440/$('scene').clientHeight;
+ c.h[selected]=Math.min(112,Math.max(8,Math.round(drag.h+dy)));updateShop();
+};
 scene.onlostpointercapture=()=>{drag=null;};
 function startRide(){
  if(af)cancelAnimationFrame(af);
  played=copy(c);game=start(played);events=[];localBits=pointerBits=pulse=0;last=0;lag=0;
  view('ride'); for(const id of ['brake','horn'])$(id).hidden=!seeded(played);
  txt('status','看前面的路。拍照倒计时开始！');renderRide();$('boost').focus({preventScroll:true});
- if(scene.getBoundingClientRect().top < 0 || scene.getBoundingClientRect().top>innerHeight*.58)scene.scrollIntoView({block:'start'});
+ $('game').scrollIntoView({block:'start'});
  af=requestAnimationFrame(loop);
 }
 function loop(ts){
  if(mode!=='ride')return;
  if(!last)last=ts;
  lag+=Math.min(200,ts-last);last=ts;
+ if(lag<TICK){af=requestAnimationFrame(loop);return;}
  while(lag>=TICK&&!game.done){const v=localBits|pointerBits|pulse;pulse=0;putEvent(events,game.t,v);step(game,v);lag-=TICK;}
  renderRide();
  if(game.done){showEnd();return;}
  af=requestAnimationFrame(loop);
 }
 function renderRide(){
- roadArt(g,game,scene.width,scene.height);
+ stage.ride(game);
  txt('time',Math.max(0,(LIMIT-game.t)*TICK/1000).toFixed(1)+' 秒');
  $('progress').value=Math.min(100,100*game.x/game.route.len);
+ for(const [id,bit] of [['boost',1],['duck',2],['brake',4],['horn',8]])
+  $(id).classList.toggle('held',Boolean(game.lastBits&bit));
  txt('pace',game.brake?'轻刹':game.duck?'低头':game.v>6?'快骑':'滑行');
- if(game.log.length&&$('status').textContent!==game.log.at(-1))txt('status',game.log.at(-1));
+ const upcoming=game.route.objects.find(o=>o.x>=game.x&&o.x-game.x<=130&&!game.open.has(o));
+ const prompts={gate:'卷帘门 · 低头通过',signal:'道口 · 响铃抬杆',supply:'修车摊 · 轻刹取发胶',line:'晾衣绳 · 低头避开',puddle:'水坑 · 轻刹减速',wind:'风口 · 减速护发'};
+ const message=prompts[upcoming?.k]??game.log.at(-1)??'按住加速，赶在闪光灯前到达。';
+ if($('status').textContent!==message)txt('status',message);
 }
 function buttonBits(id,b){
  const el=$(id);el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pointerBits|=b;if(b===8)pulse|=b;};
@@ -118,7 +136,7 @@ window.addEventListener('blur',()=>{localBits=pointerBits=pulse=0;});
 document.addEventListener('visibilitychange',()=>{localBits=pointerBits=0;last=0;});
 function returnShop(){cancelAnimationFrame(af);view('shop');txt('status','在镜子里拖发束，也可以用滑杆。');updateShop();}
 $('go').onclick=startRide;$('retry').onclick=startRide;$('back').onclick=returnShop;$('abort').onclick=returnShop;
-function photoCanvas(config,h,on){const canvas=make('canvas');canvas.width=224;canvas.height=149;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',on?'到场游戏结算照':'出门前游戏造型照');photo(canvas,config,h,on);return canvas;}
+function photoCanvas(config,h,on,small=false){const canvas=make('canvas');canvas.width=small?304:456;canvas.height=small?356:534;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',on?'到场游戏结算照':'出门前游戏造型照');photo(canvas,config,h,on);return canvas;}
 function figure(c,h,arrival,label){const el=make('figure');el.append(photoCanvas(c,h,arrival),make('figcaption',label));return el;}
 function showEnd(){
  const r=result(game);
@@ -136,13 +154,17 @@ function showEnd(){
    sub.href='https://github.com/'+repo+'/issues/new?'+new URLSearchParams({title:'[PHOTO WALL] 结算照',body});
  }
  $('download').onclick=()=>{
-   const strip=make('canvas');strip.width=448;strip.height=149;
+   const strip=make('canvas');strip.width=960;strip.height=620;
    const ctx=strip.getContext('2d');
-   ctx.drawImage(photoCanvas(played,played.h,false),0,0);
-   ctx.drawImage(photoCanvas(played,r.h,true),224,0);
+   ctx.fillStyle='#ffefcf';ctx.fillRect(0,0,960,620);
+   ctx.drawImage(photoCanvas(played,played.h,false),16,16);
+   ctx.drawImage(photoCanvas(played,r.h,true),488,16);
+   ctx.fillStyle='#432435';ctx.font='bold 24px sans-serif';
+   ctx.fillText('01   出门前   /   '+identity(played).person.name,24,593);
+   ctx.fillText('02   '+(r.finish?'到场照':'试拍')+'   /   '+r.score+' 分',496,593);
    const link=make('a');link.download='kill-mate-photo.png';link.href=strip.toDataURL('image/png');link.click();
  };
- $('score').focus({preventScroll:true});$('end').scrollIntoView({block:'nearest'});
+ $('score').focus({preventScroll:true});$('game').scrollIntoView({block:'start'});
 }
 function drawWall(){
  const theme=Number($('wallTheme').value), top=wallRows.filter(r=>r.c.theme===theme).slice(0,20);
@@ -151,13 +173,13 @@ function drawWall(){
  top.forEach((r,i)=>{
    const a=make('article');a.className='card';
    const line=make('div');line.append(make('b','#'+(i+1)+' · '+r.score+' 分'),make('small',r.login));
-   const d=make('details');d.append(make('summary','看出门前的发型'),photoCanvas(r.c,r.c.h,false));
+   const d=make('details');d.append(make('summary','看出门前的发型'),photoCanvas(r.c,r.c.h,false,true));
    const btn=make('button',seeded(r.c)?'复跑此局':'复跑旧路线');btn.onclick=()=>{
      c=copy(r.c);updateSeedURL();returnShop();
-     $('go').focus();$('shop').scrollIntoView({block:'nearest'});
+     $('game').scrollIntoView({block:'start'});
    };
    if(seeded(r.c))line.prepend(make('small',seedCode(r.c.seed)));
-   a.append(photoCanvas(r.c,r.h,true),line,d,btn);$('rank').append(a);
+   a.append(photoCanvas(r.c,r.h,true,true),line,d,btn);$('rank').append(a);
  });
 }
 $('wallTheme').onchange=drawWall;
@@ -175,5 +197,8 @@ async function loadWall(){
  }catch{wallRows=[];wallMessage='公开榜单暂时读不到，可继续玩。稍后刷新再看。';}
  drawWall();
 }
-updateSeedURL();updateShop();drawWall();loadWall();
-artReady.then(()=>{if(mode==='shop')drawShop();drawWall();});
+updateSeedURL();updateShop();drawWall();
+if(location.protocol==='file:'){
+ document.querySelector('.brand').href=location.href;
+ wallMessage='本地预览 · 离线游玩，照片墙未联网。';drawWall();
+}else loadWall();

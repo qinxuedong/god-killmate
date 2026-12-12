@@ -1,10 +1,46 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#242339"><meta name="description" content="拖出发型，骑过夜街，赶上最后一闪。杀死马特，原创网页游戏。"><title>杀死马特 / KILL MATE</title><link rel="stylesheet" href="./style.css?v=ink"><script type="module" src="./app.mjs?v=ink"></script></head>
-<body><header class="shell mast"><a href="./" class="mark">KM<span>✷</span></a><span>红星理发 · 夜班俱乐部</span><a href="#wall">照片墙 ↓</a></header>
-<main class="shell"><div class="hero"><div><p class="eyebrow">红星理发放映室 / 1994</p><h1>杀死<span>马特</span><sup>县城漫画</sup></h1></div><p class="lede">理发店打烊以后，骑过县城，赶上广场最后一次闪光。<small>2D 手绘风 · 每一局都是新的夜班故事</small></p></div>
-<section class="game" aria-label="杀死马特游戏"><div class="rail"><b id="phase">01 / 理发店</b><span id="status" aria-live="polite">在镜子里拖发束，也可以用滑杆。</span></div>
-<div class="stage"><canvas id="scene" width="912" height="410" aria-label="发型与骑行场景"></canvas><p class="stage-tag">红星美术组 <span>★</span> 夜班篇</p></div>
-<section id="shop" class="panel"><div class="seedbar"><form id="seedForm"><label for="seedInput">局号</label><input id="seedInput" autocomplete="off" maxlength="7" required spellcheck="false" aria-label="局号"><button type="submit">开此局</button></form><button id="roll">⟳ 换一局</button><button id="copySeed">复制局号</button><strong id="identity"></strong></div><div class="settings"><label>今晚主题<select id="theme"></select></label><label>路线<select id="route"></select></label><p id="brief"></p></div><div id="locks" class="hair"></div><div id="swatches" class="swatches" aria-label="挑选发色"></div><div class="buttons"><button id="go" class="primary">出门骑车 →</button><button id="reset">恢复发型</button></div></section>
-<section id="ride" class="panel" hidden><p class="meter"><b id="time"></b><progress id="progress" max="100" value="0" aria-label="骑行进度"></progress><span id="pace"></span></p><div class="buttons"><button id="boost" class="primary">加速 · →</button><button id="duck">低头 · ↓</button><button id="brake">轻刹 · ←</button><button id="horn">响铃 · F</button><button id="abort">回理发店</button></div><p class="hint">低头过门。水坑前轻刹，修车摊减速可补胶，靠近道口时响铃抬杆。</p></section>
-<section id="end" class="panel" hidden><div class="result"><div><p class="eyebrow">路边照相摊 / 只拍一张</p><h2 id="score" tabindex="-1"></h2><p id="scoreParts"></p></div><div class="pairs" id="pairs"></div></div><p id="logs"></p><div class="buttons"><button id="retry" class="primary">同一个头再跑</button><button id="back">回店重做</button><button id="download">下载结算照</button><a id="submit" class="button" target="_blank" rel="noopener" hidden>用 GitHub 署名投稿 ↗</a></div><p id="submitNote" class="hint">投稿会公开 GitHub 昵称及本局游戏回放，不上传真人照片。</p></section></section>
-<section id="wall" class="wall"><p class="eyebrow">冲印室 / 今夜到场照</p><div class="wall-head"><h2>广场照片墙<span> TOP 20</span></h2><label>筛选主题<select id="wallTheme"></select></label></div><p id="wallStatus" aria-live="polite">正在读取公开榜单…</p><div id="rank" class="rank"></div></section></main>
-<footer class="shell footer"><span>杀死马特 / KILL MATE</span><a href="https://github.com/qinxuedong/god-killmate">GitHub 源码 ↗</a></footer></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff1ce"><title>杀死马特 · 南城 1994</title>
+<link rel="stylesheet" href="./style.css?v=94">
+<script defer src="./game.js"></script>
+</head>
+<body>
+<header><a class="brand" href="./"><i></i>杀死马特</a><span>南城 · 一九九四</span><a href="#wall">照片墙 ↘</a></header>
+<main id="game" class="shop">
+<div class="rail"><b id="phase">01 / 理发店</b><span id="status" aria-live="polite">上下拖动发梢，给头发做造型。</span></div>
+<div class="stage" id="stage">
+<canvas id="scene" aria-label="理发镜与夜骑舞台"></canvas>
+<span id="fallback" hidden>WebGL 2 不可用 · 2D 模式</span>
+</div>
+<section id="shop">
+<h1 id="identity"></h1>
+<div class="settings"><label>今晚主题<select id="theme"></select></label><label>骑行路线<select id="route"></select></label></div>
+<p id="brief"></p>
+<div id="locks"></div>
+<div id="swatches" aria-label="所选发色"></div>
+<div class="actions"><button id="reset">恢复造型</button><button id="go" class="primary">出门赴约 →</button></div>
+<div class="seed"><form id="seedForm"><label for="seedInput">局号</label><input id="seedInput" autocomplete="off" maxlength="7" required spellcheck="false"><button>开局</button></form><button id="copySeed">复制</button><button id="roll">换一局 ↻</button></div>
+</section>
+<section id="ride" hidden>
+<div class="meter"><b id="time"></b><progress id="progress" max="100" value="0" aria-label="骑行进度"></progress><b id="pace"></b></div>
+<div class="actions"><button id="brake">轻刹 ←</button><button id="horn">响铃 F</button><button id="duck">低头 ↓</button><button id="boost" class="primary">加速 →</button></div>
+<p class="hint">按住加速赶去拍照。低头过门，水坑或发胶摊前轻刹，道口前响铃。</p><button id="abort">返回理发店</button>
+</section>
+<section id="end" hidden>
+<div class="stamp">南 城 照 相 馆　 /　彩色快印　 ’94</div>
+<div id="pairs"></div>
+<div class="tally"><h2 id="score" tabindex="-1"></h2><span id="scoreParts"></span></div>
+<p id="logs"></p>
+<div class="actions"><button id="retry" class="primary">再骑一次</button><button id="back">回店</button><button id="download">保存照片</button></div>
+<p id="submitNote"><a id="submit" target="_blank" rel="noopener" hidden>用 GitHub 投稿 ↗</a>　公开昵称与游戏回放，无需相机。</p>
+</section>
+</main>
+<section id="wall">
+<div class="wallhead"><h2>广场照片墙 <small>TOP 20</small></h2><select id="wallTheme" aria-label="榜单主题"></select></div>
+<p id="wallStatus" aria-live="polite"></p>
+<div id="rank"></div>
+</section>
+<footer>南城夜骑　·　KILL MATE　1994<a href="https://github.com/qinxuedong/god-killmate">游戏源码 ↗</a></footer>
+</body></html>
